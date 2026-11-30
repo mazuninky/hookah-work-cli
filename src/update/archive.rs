@@ -104,7 +104,7 @@ fn from_zip(archive: &[u8], path: &str) -> Result<Option<Vec<u8>>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(archive)).map_err(unreadable)?;
     for index in 0..zip.len() {
         let mut file = zip.by_index(index).map_err(unreadable)?;
-        if file.is_file() && normalize(file.name()) == path {
+        if file.is_file() && normalize(&file.name().map_err(unreadable)?) == path {
             return read_limited(&mut file, path).map(Some);
         }
     }
