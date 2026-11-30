@@ -57,11 +57,15 @@ impl fmt::Display for OutputFormat {
     }
 }
 
-/// The reporter for `format`.
+/// The reporter for `format`; `use_color` and `table_width` only affect the console.
 #[must_use]
-pub fn reporter_for_format(format: OutputFormat, use_color: bool) -> Box<dyn Reporter> {
+pub fn reporter_for_format(
+    format: OutputFormat,
+    use_color: bool,
+    table_width: Option<u16>,
+) -> Box<dyn Reporter> {
     match format {
-        OutputFormat::Console => Box::new(ConsoleReporter::new(use_color)),
+        OutputFormat::Console => Box::new(ConsoleReporter::new(use_color, table_width)),
         OutputFormat::Json => Box::new(JsonReporter),
         OutputFormat::Toon => Box::new(ToonReporter),
         OutputFormat::Toml => Box::new(TomlReporter),
@@ -76,12 +80,15 @@ pub fn render_value(
     format: OutputFormat,
     transforms: &Transforms<'_>,
     use_color: bool,
+    table_width: Option<u16>,
     writer: &mut dyn Write,
 ) -> Result<()> {
     match transform::apply(value, transforms)? {
         Transformed::Text(text) => write_text(writer, &text),
         Transformed::Json(Value::Null) if transforms.has_jq() => Ok(()),
-        Transformed::Json(value) => reporter_for_format(format, use_color).report(&value, writer),
+        Transformed::Json(value) => {
+            reporter_for_format(format, use_color, table_width).report(&value, writer)
+        }
     }
 }
 
@@ -165,7 +172,7 @@ mod tests {
 
     fn render(value: Value, format: OutputFormat, transforms: &Transforms<'_>) -> String {
         let mut buf = Vec::new();
-        render_value(value, format, transforms, false, &mut buf).unwrap();
+        render_value(value, format, transforms, false, None, &mut buf).unwrap();
         String::from_utf8(buf).unwrap()
     }
 

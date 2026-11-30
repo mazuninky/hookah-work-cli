@@ -37,7 +37,7 @@ mod tests {
             category: Some(24),
             kind: Some(ProductType::Dish),
             search: Some("чай".into()),
-            expand: vec![ProductExpand::Components],
+            expand: vec![ProductExpand::Components, ProductExpand::Storages],
             page: PageArgs {
                 page: Some(2),
                 per_page: Some(3),
@@ -53,7 +53,7 @@ mod tests {
                     ("category_id", "24"),
                     ("type", "dish"),
                     ("search", "чай"),
-                    ("expand", "components"),
+                    ("expand", "components,storages"),
                     ("page", "2"),
                     ("per-page", "3"),
                 ])

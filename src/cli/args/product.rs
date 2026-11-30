@@ -66,12 +66,15 @@ impl ApiName for ProductType {
 pub enum ProductExpand {
     /// Composition of dishes and semi-finished products
     Components,
+    /// Balance per storage; without the «Склад» permission the whole request fails with 403
+    Storages,
 }
 
 impl ApiName for ProductExpand {
     fn api_name(&self) -> &'static str {
         match self {
             ProductExpand::Components => "components",
+            ProductExpand::Storages => "storages",
         }
     }
 }

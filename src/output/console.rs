@@ -9,25 +9,36 @@ use serde_json::Value;
 use super::{Reporter, cell_text, terminal_text, union_headers};
 use crate::error::Result;
 
-/// Console reporter; bold keys when color is enabled.
+/// Console reporter; bold keys when color is enabled, tables wrapped to a given width.
 #[derive(Debug, Clone, Copy)]
 pub struct ConsoleReporter {
     use_color: bool,
+    table_width: Option<u16>,
 }
 
 impl ConsoleReporter {
-    /// A reporter that emits ANSI bold only when `use_color` is set.
+    /// A reporter that emits ANSI bold only when `use_color` is set and wraps tables to
+    /// `table_width` columns; `None` leaves rows unwrapped (pipes, buffers).
     #[must_use]
-    pub fn new(use_color: bool) -> Self {
-        Self { use_color }
+    pub fn new(use_color: bool, table_width: Option<u16>) -> Self {
+        Self {
+            use_color,
+            table_width,
+        }
     }
 
-    fn table(items: &[Value], writer: &mut dyn Write) -> Result<()> {
+    fn table(&self, items: &[Value], writer: &mut dyn Write) -> Result<()> {
         let headers = union_headers(items);
         let mut table = Table::new();
+        // comfy-table would otherwise size itself from the process stdout, not from `writer`.
+        table.force_no_tty();
+        if let Some(width) = self.table_width {
+            table
+                .set_width(width)
+                .set_content_arrangement(ContentArrangement::Dynamic);
+        }
         table
             .load_style(UTF8_FULL_CONDENSED)
-            .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(headers.iter().map(|h| table_cell(h)));
         for item in items {
             table.add_row(headers.iter().map(|h| {
@@ -45,7 +56,7 @@ impl Reporter for ConsoleReporter {
     fn report(&self, value: &Value, writer: &mut dyn Write) -> Result<()> {
         match value {
             Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_object) => {
-                Self::table(items, writer)?;
+                self.table(items, writer)?;
             }
             Value::Array(items) => {
                 for item in items {
@@ -86,7 +97,9 @@ mod tests {
 
     fn render(value: &Value, color: bool) -> String {
         let mut buf = Vec::new();
-        ConsoleReporter::new(color).report(value, &mut buf).unwrap();
+        ConsoleReporter::new(color, None)
+            .report(value, &mut buf)
+            .unwrap();
         String::from_utf8(buf).unwrap()
     }
 
@@ -121,6 +134,24 @@ mod tests {
         }
         let table = render(&json!([{"a\tb": "c\td"}]), false);
         assert!(table.contains("a b") && table.contains("c d"), "{table}");
+    }
+
+    #[test]
+    fn table_without_width_is_not_wrapped_whatever_the_terminal() {
+        let long = "x".repeat(300);
+        let out = render(&json!([{"description": long}]), false);
+        assert!(out.lines().any(|line| line.contains(&long)), "{out}");
+    }
+
+    #[test]
+    fn table_wraps_to_the_injected_width() {
+        let mut buf = Vec::new();
+        ConsoleReporter::new(false, Some(40))
+            .report(&json!([{"description": "word ".repeat(30)}]), &mut buf)
+            .unwrap();
+        let out = String::from_utf8(buf).unwrap();
+        assert!(out.lines().count() > 3, "{out}");
+        assert!(out.lines().all(|line| line.chars().count() <= 40), "{out}");
     }
 
     #[test]

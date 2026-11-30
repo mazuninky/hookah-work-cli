@@ -14,11 +14,12 @@ Usage: hw [OPTIONS] <COMMAND>
 Commands:
   ref          Reference data: settings, tables, payment methods, employees, services, bonus levels
   product      Products and product categories
-  storage      Storages and purchases
+  storage      Storages, stock balances and purchases
   client       Clients: list, groups, visit history, lookup
   booking      Bookings: daily list, timetable, single booking, device bookings
   sale         Sales at tables or over a business day
   hookah       Hookahs served at tables or over a business day
+  shift        Employee shifts: schedule and check-in/out
   report       Daily reports: expenses, credits, bonus points
   analytics    Period summaries of hookahs and sales
   menu         Public electronic menu (works without a token)

@@ -6,7 +6,7 @@ description: >
   asks about their lounge's data: today's or past bookings and tables, who is sitting where, sales and
   hookahs served, revenue, average check, payment methods, daily expenses, debts and deposits, bonus
   points and loyalty levels, product and hookah analytics over a period, hookah masters' and sellers'
-  results, clients (lookup by phone or card, visit history, groups, birthdays, regulars who stopped
+  results, employee shifts and check-ins, clients (lookup by phone or card, visit history, groups, birthdays, regulars who stopped
   coming), products, recipes, stock and purchases, reference data (tables, employees, services,
   payment methods, settings) or the public menu. Also use it when the user mentions `hw` or HookahWork
   by name, wants to script HookahWork reporting, or needs `--jq`/CSV exports of CRM data. `hw` cannot
@@ -66,8 +66,8 @@ hw [global-flags] <group> <action> [args]
 4. **Related data** — `--expand` (e.g. `booking list --expand client,table,total`) instead of one
    call per record. Expanded JSON keys keep the API spelling: `bonusOperations`, `paymentMethod`,
    `bonusLevel`, `newBookings`.
-5. **Pagination** — `product list`, `client list`, `client history`: add `--all` when the answer
-   must be complete (a stderr hint says when more pages exist).
+5. **Pagination** — `product list`, `storage stock`, `client list`, `client history`, `shift list`:
+   add `--all` when the answer must be complete (a stderr hint says when more pages exist).
 6. **Profile/CRM** — `-p <profile>` or `--crm <subdomain>`; `hw auth status` shows what is in effect.
 
 | Question | Command |
@@ -83,6 +83,8 @@ hw [global-flags] <group> <action> [args]
 | Client's visits | `hw client history <id> --all` (status 5 = real visits) |
 | Search clients / products | `hw client list --search Иван --all` · `hw product list --search чай --all` |
 | Stock receipts of a day | `hw storage purchases --date today --expand product,storage` |
+| Stock on one storage | `hw -F toon storage stock <storage-id> --all` (ids: `hw storage list`) |
+| Who works today, who checked in | `hw -F toon shift list` · a period: `--from … --till … --all` |
 | Reference data | `hw ref settings\|tables\|payment-methods\|employees\|services\|bonus-levels` |
 | Public menu (no token) | `hw menu` |
 | Endpoint without a dedicated command | `hw api <path> --query k=v [--all]` (GET only) |
@@ -104,7 +106,7 @@ The short version of `references/domain.md`:
 - **Ids → names** via `hw ref …` / `hw product …` or `--expand`. Hidden or archived entries are missing
   from the lists while old records still point at them — show the id rather than guess.
 - **Exit 4 on a report** usually means the CRM user lacks that section's right («Расходы»,
-  «Бухгалтерия», «Аналитика», «Клиенты», «Склад», «Столы», «Продажи»), not a bad token.
+  «Бухгалтерия», «Аналитика», «Клиенты», «Склад», «Столы», «Продажи», «Смены»), not a bad token.
 - **Rate limit** ≈ 120 requests/min; `hw` retries `429` itself. Loop per day, not per booking.
 
 ## Anti-examples

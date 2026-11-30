@@ -15,6 +15,7 @@ pub mod reference;
 pub mod report;
 pub mod sale;
 pub mod self_update;
+pub mod shift;
 pub mod storage;
 
 use serde_json::Value;
