@@ -51,11 +51,16 @@ const CASES: &[Case] = &[
     case("ref bonus-levels", &[], &["GET /api/bonus-levels"]),
     case(
         "product list",
-        &["--type", "dish", "--expand", "components", "--all"],
+        &["--type", "dish", "--expand", "components,storages", "--all"],
         &["GET /api/products", "GET /api/products"],
     ),
     case("product categories", &[], &["GET /api/product/categories"]),
     case("storage list", &[], &["GET /api/storages"]),
+    case(
+        "storage stock",
+        &["3", "--type", "ingredient", "--with-zero"],
+        &["GET /api/storage/3/stock"],
+    ),
     case(
         "storage purchases",
         &[
@@ -130,6 +135,18 @@ const CASES: &[Case] = &[
         "hookah list",
         &["--date", "2026-08-23", "--expand", "service"],
         &["GET /api/hookah"],
+    ),
+    case(
+        "shift list",
+        &[
+            "--from",
+            "2026-11-01",
+            "--till",
+            "yesterday",
+            "--employee",
+            "7",
+        ],
+        &[SETTINGS, "GET /api/shifts"],
     ),
     case(
         "report expenses",

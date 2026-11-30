@@ -13,6 +13,7 @@ mod reference;
 mod report;
 mod sale;
 mod self_update;
+mod shift;
 mod storage;
 
 pub use analytics::{AnalyticsCommand, PeriodArgs};
@@ -34,7 +35,8 @@ pub use report::{
 };
 pub use sale::{SaleCommand, SaleExpand, SaleListArgs};
 pub use self_update::{SelfCommand, SelfUpdateArgs};
-pub use storage::{PurchaseExpand, PurchasesArgs, StorageCommand};
+pub use shift::{ShiftCommand, ShiftListArgs};
+pub use storage::{PurchaseExpand, PurchasesArgs, StockArgs, StockType, StorageCommand};
 
 use camino::Utf8PathBuf;
 use clap::{ArgAction, Args, Parser, Subcommand};
@@ -131,7 +133,7 @@ pub enum Command {
     #[command(subcommand)]
     Product(ProductCommand),
 
-    /// Storages and purchases
+    /// Storages, stock balances and purchases
     #[command(subcommand)]
     Storage(StorageCommand),
 
@@ -150,6 +152,10 @@ pub enum Command {
     /// Hookahs served at tables or over a business day
     #[command(subcommand)]
     Hookah(HookahCommand),
+
+    /// Employee shifts: schedule and check-in/out
+    #[command(subcommand)]
+    Shift(ShiftCommand),
 
     /// Daily reports: expenses, credits, bonus points
     #[command(subcommand)]
@@ -255,7 +261,12 @@ mod tests {
             cmd.render_help().to_string()
         };
         assert!(help(&["client", "history"]).contains("[server default: 20]"));
-        for path in [["client", "list"], ["product", "list"]] {
+        for path in [
+            ["client", "list"],
+            ["product", "list"],
+            ["shift", "list"],
+            ["storage", "stock"],
+        ] {
             assert!(help(&path).contains("[server default: 100]"), "{path:?}");
         }
     }

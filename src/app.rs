@@ -108,6 +108,7 @@ pub fn execute(cli: &Cli, io: &mut IoStreams, deps: &Deps<'_>) -> anyhow::Result
         Command::Booking(cmd) => commands::booking::run(cmd, connect(cli, deps, true)?.as_ref()),
         Command::Sale(cmd) => commands::sale::run(cmd, connect(cli, deps, true)?.as_ref(), now),
         Command::Hookah(cmd) => commands::hookah::run(cmd, connect(cli, deps, true)?.as_ref(), now),
+        Command::Shift(cmd) => commands::shift::run(cmd, connect(cli, deps, true)?.as_ref(), now),
         Command::Report(cmd) => commands::report::run(cmd, connect(cli, deps, true)?.as_ref(), now),
         Command::Analytics(cmd) => {
             commands::analytics::run(cmd, connect(cli, deps, true)?.as_ref(), now)
@@ -210,13 +211,21 @@ pub fn render(
     match payload {
         Payload::Json(value) => {
             let use_color = io.color_enabled();
+            let table_width = io.stdout_width();
             if cli.format == output::OutputFormat::Console {
                 io.start_pager();
             }
             let written = {
                 let mut stdout = io.stdout();
-                output::render_value(value, cli.format, transforms, use_color, &mut *stdout)
-                    .and_then(|()| stdout.flush().map_err(Into::into))
+                output::render_value(
+                    value,
+                    cli.format,
+                    transforms,
+                    use_color,
+                    table_width,
+                    &mut *stdout,
+                )
+                .and_then(|()| stdout.flush().map_err(Into::into))
             };
             io.stop_pager();
             written?;

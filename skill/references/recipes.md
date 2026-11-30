@@ -172,6 +172,23 @@ hw -F json sale list --date yesterday --expand seller \
 
 For a period, run the per-day command in a `seq` loop as above.
 
+**Hours and shifts per employee for a period** (`employee_name` can be `null` — keep the id):
+
+```bash
+hw -F json shift list --from 2026-09-01 --till 2026-09-30 --all \
+  --jq 'group_by(.employee_id)
+        | map({employee_id: .[0].employee_id, name: .[0].employee_name,
+               shifts: length, hours: (map(.hours // 0) | add)})
+        | sort_by(-.hours)'
+```
+
+**Today's shifts without a check-in:**
+
+```bash
+hw -F json shift list --date today \
+  --jq '[.[] | select(.checkin_at == null) | {employee_name, role_name, start, end}]'
+```
+
 ## Clients
 
 Client data is personal: fetch what the question needs and don't copy it into other places unasked.
@@ -254,6 +271,14 @@ Types: 1 visit, 2 spend, 3 gift, 4 confiscation, 5 expiry.
 ```bash
 hw -F json product list --all \
   --jq '[.[] | select(.stock != null and .stock <= 0 and .hidden != 1) | {id, name, type, stock, unit}]'
+```
+
+**Negative balances by storage** (needs «Склад»; more written off than received):
+
+```bash
+hw -F json product list --all --expand storages \
+  --jq '[.[] | .name as $product | .unit as $unit | (.storages // [])[]
+         | select(.count < 0) | {product: $product, storage: .name, count, unit: $unit}]'
 ```
 
 **What came in today:**

@@ -34,11 +34,12 @@ Usage: hw [OPTIONS] <COMMAND>
 
 - `ref` — Reference data: settings, tables, payment methods, employees, services, bonus levels
 - `product` — Products and product categories
-- `storage` — Storages and purchases
+- `storage` — Storages, stock balances and purchases
 - `client` — Clients: list, groups, visit history, lookup
 - `booking` — Bookings: daily list, timetable, single booking, device bookings
 - `sale` — Sales at tables or over a business day
 - `hookah` — Hookahs served at tables or over a business day
+- `shift` — Employee shifts: schedule and check-in/out
 - `report` — Daily reports: expenses, credits, bonus points
 - `analytics` — Period summaries of hookahs and sales
 - `menu` — Public electronic menu (works without a token)
@@ -174,7 +175,7 @@ Usage: hw product categories [OPTIONS]
 
 ### hw storage
 
-Storages and purchases
+Storages, stock balances and purchases
 
 **Usage**
 
@@ -185,6 +186,7 @@ Usage: hw storage [OPTIONS] <COMMAND>
 **Subcommands**
 
 - `list` — Storages, in interface order
+- `stock` — Stock balances on one storage, non-zero only by default (paginated)
 - `purchases` — Purchases of one business day, earliest first
 
 #### hw storage list
@@ -196,6 +198,27 @@ Storages, in interface order
 ```text
 Usage: hw storage list [OPTIONS]
 ```
+
+#### hw storage stock
+
+Stock balances on one storage, non-zero only by default (paginated)
+
+**Usage**
+
+```text
+Usage: hw storage stock [OPTIONS] <ID>
+```
+
+**Options**
+
+- `<ID>` — Storage id (ids: `hw storage list`)
+- `--search` — Only items whose name contains TEXT
+- `--category` — Only items of this category (ids: `hw product categories`)
+- `--type` — Only items of this type
+- `--with-zero` — Include items with a zero balance
+- `--page` — Page to fetch, starting at 1
+- `--per-page` — Items per page, 1-100 [server default: 100]
+- `--all` — Fetch every page and print them as one list
 
 #### hw storage purchases
 
@@ -426,6 +449,40 @@ Usage: hw hookah list [OPTIONS] <--booking <ID>|--date <DATE>>
 - `--booking` — Booking id; repeat or comma-separate for several bookings
 - `--date` — Business day: today, yesterday, tomorrow or YYYY-MM-DD
 - `--expand` — Nested data to include (comma-separated or repeated)
+
+### hw shift
+
+Employee shifts: schedule and check-in/out
+
+**Usage**
+
+```text
+Usage: hw shift [OPTIONS] <COMMAND>
+```
+
+**Subcommands**
+
+- `list` — Shifts of one business day or a period, with check-in/out times (paginated)
+
+#### hw shift list
+
+Shifts of one business day or a period, with check-in/out times (paginated)
+
+**Usage**
+
+```text
+Usage: hw shift list [OPTIONS]
+```
+
+**Options**
+
+- `--date` — Business day: today (default), yesterday, tomorrow or YYYY-MM-DD; the CRM applies its night shift to relative days
+- `--from` — First business day of a period (with --till): today, yesterday, tomorrow or YYYY-MM-DD
+- `--till` — Last business day of a period (included, with --from): today, yesterday, tomorrow or YYYY-MM-DD
+- `--employee` — Only shifts of this employee (ids: `hw ref employees`)
+- `--page` — Page to fetch, starting at 1
+- `--per-page` — Items per page, 1-100 [server default: 100]
+- `--all` — Fetch every page and print them as one list
 
 ### hw report
 

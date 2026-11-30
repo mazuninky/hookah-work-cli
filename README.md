@@ -125,10 +125,11 @@ Run `hw --help` or `hw <command> --help` for every flag; the full reference is
 |---|---|
 | `hw ref settings\|tables\|payment-methods\|employees\|services\|bonus-levels` | Reference data |
 | `hw product list\|categories` | Products (paginated), categories |
-| `hw storage list\|purchases` | Storages, purchases of a business day |
+| `hw storage list\|stock\|purchases` | Storages, stock on one storage (paginated), purchases of a business day |
 | `hw client list\|groups\|history\|find` | Clients (paginated), groups, visit history, lookup by id/card/phone |
 | `hw booking list\|timetable\|view\|my` | Bookings of a day (flat or grouped by table), one booking, a device's bookings |
 | `hw sale list`, `hw hookah list` | Sales / hookahs by booking(s) and/or business day |
+| `hw shift list` | Employee shifts of a day or a period, with check-in/out (paginated) |
 | `hw report expenses\|credits\|bonus-points` | Daily reports |
 | `hw analytics hookah\|sale` | Period summaries |
 | `hw menu` | Public electronic menu |
@@ -145,7 +146,7 @@ zone and day-start hour (fetched from `/api/settings`), not your machine's clock
 
 ### Pagination
 
-Products, clients and client history are paginated by the API. Without flags `hw` prints the first
+Products, storage stock, clients, client history and shifts are paginated by the API. Without flags `hw` prints the first
 page and a hint on stderr when there are more; use `--page N`, `--per-page N` (max 100) or `--all`.
 
 ## Configuration

@@ -229,6 +229,56 @@ fn local_validation_errors_exit_5_before_any_request() {
     any.assert_calls(0);
 }
 
+#[test]
+fn shift_period_and_stock_argument_rules_exit_5_before_any_request() {
+    let server = MockServer::start();
+    let any = server.mock(|when, then| {
+        when.any_request();
+        then.status(200).body("[]");
+    });
+    let env = TestEnv::new();
+
+    let cases: [(&[&str], &str); 5] = [
+        (
+            &[
+                "shift",
+                "list",
+                "--date",
+                "today",
+                "--from",
+                "2026-11-01",
+                "--till",
+                "2026-11-02",
+            ],
+            "cannot be used with",
+        ),
+        (&["shift", "list", "--from", "2026-11-01"], "--till <DATE>"),
+        (&["shift", "list", "--till", "2026-11-02"], "--from <DATE>"),
+        (&["storage", "stock", "abc"], "invalid value 'abc'"),
+        (
+            &["storage", "stock", "3", "--type", "dish"],
+            "invalid value 'dish'",
+        ),
+    ];
+    for (args, message) in cases {
+        let output = env
+            .api_cmd(&server.base_url())
+            .args(args)
+            .output()
+            .expect("run hw");
+        let stderr = stderr_of(&output);
+        assert_eq!(
+            output.status.code(),
+            Some(exit_code::INPUT_ERROR),
+            "{args:?}: {stderr}"
+        );
+        assert_eq!(stdout_of(&output), "", "{args:?}");
+        assert!(stderr.contains(message), "{args:?}: {stderr}");
+    }
+
+    any.assert_calls(0);
+}
+
 // --- Streams -------------------------------------------------------------------------------
 
 #[test]

@@ -39,6 +39,7 @@ clients ─┬───────┼──> booking (one party at one table fo
          └── credits, bonus operations (also without a booking)
 sales without a booking = bar sales «мимо стола»
 products ─ categories, components (recipes) ─ stock in storages ← purchases
+employees ─ shifts (schedule, check-in / check-out)
 expenses ─ money the lounge spent (category, payment method)
 analytics ─ period summaries of hookahs (per service) and sales (per product)
 menu ─ the public guest menu (separate ids, no token)
@@ -215,8 +216,11 @@ register; `monthly = 1`: only in monthly reports. Expenses are **not** purchases
   `analytics sale` by the sale time — so `hookah list --date D` and `analytics hookah` for D can
   disagree around midnight. Both analytics count **closed tables only**; `analytics sale` also
   includes bar sales.
-- Timestamps: booking times are `Y-m-d H:i:s` strings (presumably lounge-local); `created_at`,
-  `last_visit_at` are unix seconds; `birthday` is `Y-m-d`.
+- **Shifts** (`shift list --date D`) are placed by business day too; `--from`/`--till` is inclusive.
+  A night shift's `end` falls on the next calendar date while its `date` stays the start date.
+- Timestamps: booking times are `Y-m-d H:i:s` strings (presumably lounge-local); shift `start`, `end`,
+  `checkin_at`, `checkout_at` are `Y-m-d H:i` strings; `created_at`, `last_visit_at` are unix
+  seconds; `birthday` is `Y-m-d`.
 
 ---
 
@@ -237,9 +241,18 @@ interface order.
 |---|---|
 | Table («Стол», `ref tables`) | `id`, `name`, `seats` (capacity as free text, `"4-5 чел"`, may be `""`) |
 | Payment method (`ref payment-methods`) | `id`, `name`, `type` (0 cash, 1 electronic, 2 certificates) |
-| Employee («Сотрудник», `ref employees`) | `id`, `name`, `role` (1 «Кальянщик», 2 «Администратор», 3 others: bartender, cleaner…) |
+| Employee («Сотрудник», `ref employees`) | `id`, `name`, `role` (1 «Кальянщик», 2 «Администратор», 3 others: bartender, cleaner…; legacy salary grouping), `role_id`, `role_name` (the employee's role as named in the CRM) |
 | Service («Услуга», `ref services`) — hookah types and related items | `id`, `name`, `price` (base), `price_vip` (price when the table is opened for a VIP client; may be `0` or `null`), `cost` |
 | Bonus level (`ref bonus-levels`, by `money` ascending) | `id`, `name`, `money` (spend threshold), `percent_earn`, `percent_earn_sale`, `percent_spend` |
+
+### Shifts
+
+| Entity | Fields |
+|---|---|
+| Shift («Смена», `shift list`) | `id`, `date` (business day the shift starts on), `start`, `end` (`Y-m-d H:i`; a night shift ends the next day), `hours` (shift length), `employee_id`, `employee_name` (may be `null`), `role_id`, `role_name`, `checkin_at`, `checkout_at` (`Y-m-d H:i`, `null` until the employee checks in / out) |
+
+Shifts are the schedule plus attendance: `checkin_at = null` on a past shift means no check-in was
+recorded. Rates and salaries are not exposed.
 
 ### Products and stock
 
@@ -248,7 +261,9 @@ interface order.
 | Category (`product categories`) | `id`, `name`, `parent_id` (`0` for roots), `type` (which product type it is for) |
 | Product («Товар», `product list`) | `id`, `category_id`, `name`, `type`, `unit` (`pcs`/`g`/`ml`), `code` (SKU), `brand`, `brief`, `barcode`, `ean`, `volume`, `price` (selling), `cost` (computed from components for dishes/semis), `stock` (all storages except in-transit; `null` = never received), `hidden` (`1` = hidden from sale and menu) |
 | Component (`--expand components`) | `component_id`, `name`, `type`, `unit`, `count` (per portion of a dish / per batch of a semi) |
-| Storage («Склад», `storage list`) | `id`, `name`, `hidden` (`1` = in transit: holds goods not counted in `stock`) |
+| Stock per storage (`--expand storages`) | `storage_id`, `name`, `hidden`, `count` (in the product's `unit`); the sum over `hidden = 0` storages equals `stock`; empty for dishes and semis |
+| Storage («Склад», `storage list`) | `id`, `name`, `hidden` (`1` = hidden, e.g. goods in transit: not counted in `stock`, never written off by sales) |
+| Stock row (`storage stock`) | `product_id`, `name`, `category_id`, `category` (name), `type` (`product`/`ingredient`), `unit`, `count` (may be negative), `cost`, `hidden` (product hidden) |
 | Purchase («Закупка», `storage purchases`) | `id`, `storage_id`, `product_id`, `count`, `cost` (per unit), `total` (= cost × count), `created_at`, `created_by` (CRM user) |
 
 Product types: `product` — sold as is; `dish` — made by recipe; `ingredient` — goes into dishes;
@@ -269,6 +284,7 @@ storage holding the most of that product; dishes deduct their components.
 | `groups` | `[{id, name}]` |
 | `bonus_level_id`, `bonus_level` | Only when the bonus program is on; `bonus_level` is the level **name** |
 | `appleWalletLink`, `isAppleWalletAdded` | Only when Apple Wallet is on |
+| `free_hookah_counter`, `free_hookah_left` | Only when the «free hookah» promotion is on; `free_hookah_left = 0` — the next hookah is free |
 
 - `client list --search` matches part of the **name or card number** — not the phone. For a phone use
   `client find --phone`.
@@ -316,11 +332,12 @@ stock-checked.
 |---|---|
 | `booking.status` | 0 deleted · 1 new · 2 table open · 3 hookah served · 5 closed |
 | `booking.source` | free text; seen `website` · `ios` · `android` · `vk` · `api` (API default) · `null` |
-| `employee.role` | 1 hookah master · 2 administrator · 3 other |
+| `employee.role` | 1 hookah master · 2 administrator · 3 other (legacy; the CRM role is `role_id`/`role_name`) |
 | `payment_method.type` | 0 cash · 1 electronic · 2 certificates/valuables |
 | `product.type`, `category.type` | `product` · `dish` · `ingredient` · `semi` |
 | `product.unit` | `pcs` · `g` · `ml` |
-| `storage.hidden` | 0 normal · 1 in transit |
+| `storage.hidden` | 0 normal · 1 hidden (in transit; not in `stock`) |
+| stock row `type` | `product` · `ingredient` |
 | `expense.monthly` | 0 daily cash register · 1 monthly reports only |
 | `credit.type` | 1 debt · 2 return/deposit · 3 debt off cash · 4 deposit off cash |
 | `bonus_operation.type` | 1 visit · 2 spend · 3 gift · 4 confiscation · 5 expiry |
@@ -339,7 +356,8 @@ right is HTTP 403 → `hw` exit **4** — usually not a bad token.
 | Clients: list, find, history | «Клиенты» |
 | Bookings (list, timetable, view, my), hookahs | «Столы» |
 | Sales | «Продажи» |
-| Storages, purchases | «Склад» |
+| Storages, stock, purchases; `product list --expand storages` | «Склад» |
+| Shifts | «Смены» |
 | Expenses | «Расходы» |
 | Credits, bonus operations | «Бухгалтерия» |
 | Analytics | «Аналитика» |
@@ -361,6 +379,10 @@ Rate limit: about 120 requests a minute per key (the lounge can change it); `hw`
   ignores them, client history lists them.
 - **`client_id` may be `null`** on a booking — the guest's `name`/`phone` on the booking are then the
   only identity.
+- **`--expand storages` is all-or-nothing.** Without «Склад» the whole `product list` request is
+  403 (exit 4), not a list without the breakdown.
+- **Negative stock** (`count < 0` on a storage) is possible: more was written off than recorded as
+  received. Report it as is.
 - **Settings are strings** (`"6"`, not `6`) — convert before arithmetic.
 - **Numbers may be `null`** (`price`, `cost`, `stock`, `people`, `client.credit`) — use `// 0` in jq.
 - **Trailing spaces** occur in names (`"Илита "`) — trim before comparing.
@@ -386,12 +408,13 @@ Rate limit: about 120 requests a minute per key (the lounge can change it); `hw`
 | Вид кальяна, услуга | service |
 | Кальян (на столе) | hookah |
 | Кальянщик / администратор | employee role 1 / 2; `hookah_id` / `admin_id` |
+| Смена, график, отметка прихода / ухода | shift; `checkin_at` / `checkout_at` |
 | Продавец | `sale.seller_id` |
 | Продажа, продажа мимо стола | sale; sale with `booking_id = null` |
 | Товар / блюдо / ингредиент / полуфабрикат | product `type` `product` / `dish` / `ingredient` / `semi` |
 | Состав, техкарта | `components` |
 | Себестоимость | `cost` |
-| Остаток | `stock` |
+| Остаток | `stock`; на складе — `storage stock`, `storages[].count` |
 | Склад, склад «в пути» | storage, `hidden = 1` |
 | Закупка, приход | purchase |
 | Клиент, гость, карточка, номер карты | client, `card` |

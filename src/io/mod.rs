@@ -96,6 +96,7 @@ pub struct IoStreams {
     stdin_tty: bool,
     stdout_tty: bool,
     stderr_tty: bool,
+    stdout_width: Option<u16>,
     color_enabled: bool,
     no_pager: bool,
     pager: Option<PagerProcess>,
@@ -119,6 +120,7 @@ impl IoStreams {
             stdin_tty: io::stdin().is_terminal(),
             stdout_tty,
             stderr_tty: io::stderr().is_terminal(),
+            stdout_width: terminal_width(stdout_tty),
             color_enabled: color.enabled(),
             no_pager,
             pager: None,
@@ -143,6 +145,7 @@ impl IoStreams {
             stdin_tty: false,
             stdout_tty: false,
             stderr_tty: false,
+            stdout_width: None,
             color_enabled: false,
             no_pager: true,
             pager: None,
@@ -203,6 +206,13 @@ impl IoStreams {
     #[must_use]
     pub fn is_stderr_tty(&self) -> bool {
         self.stderr_tty
+    }
+
+    /// Columns of the controlling terminal, measured only when stdout is a terminal; `None`
+    /// otherwise or when it reports no width.
+    #[must_use]
+    pub fn stdout_width(&self) -> Option<u16> {
+        self.stdout_width
     }
 
     /// Whether ANSI color is enabled for stdout.
@@ -275,6 +285,16 @@ fn buffer_string(buf: &Arc<Mutex<Vec<u8>>>) -> String {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     String::from_utf8_lossy(&guard).into_owned()
+}
+
+/// The terminal width when stdout is a terminal; zero counts as unknown (a pty that never
+/// got a size reports 0 columns). Uses comfy-table's own probe, so tables wrap as wide as
+/// the library would size them itself.
+fn terminal_width(stdout_tty: bool) -> Option<u16> {
+    if !stdout_tty {
+        return None;
+    }
+    comfy_table::Table::new().width().filter(|&width| width > 0)
 }
 
 impl Drop for IoStreams {
@@ -361,8 +381,14 @@ mod tests {
     fn test_streams_are_not_terminals_unless_asked() {
         let io = IoStreams::test();
         assert!(!io.is_stdin_tty() && !io.is_stdout_tty() && !io.is_stderr_tty());
+        assert_eq!(io.stdout_width(), None);
         let io = IoStreams::test().with_tty(true, false);
         assert!(io.is_stdin_tty() && !io.is_stderr_tty() && !io.is_stdout_tty());
+    }
+
+    #[test]
+    fn no_terminal_means_no_width() {
+        assert_eq!(terminal_width(false), None);
     }
 
     #[test]

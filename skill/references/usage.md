@@ -144,17 +144,18 @@ The CRM reports by **business day**, which starts at the hour `midnight` from `h
 CRM's `timezone` (with `midnight = 6`, a sale at 03:00 on the 2nd belongs to the 1st). `hw` resolves
 relative dates accordingly:
 
-- `booking list` / `booking timetable` send `today|yesterday|tomorrow` to the API as is (the CRM
-  shifts them itself); `--date` defaults to today.
-- Every other command resolves them client-side with one extra `GET /api/settings`.
+- `booking list` / `booking timetable` and `shift list --date` send `today|yesterday|tomorrow` to
+  the API as is (the CRM shifts them itself); `--date` defaults to today.
+- Every other date, including `shift list --from/--till`, is resolved client-side with one extra
+  `GET /api/settings`.
 
 Prefer the relative words over computing calendar dates yourself — the user's clock and time zone
 may differ from the lounge's. For "last month", use explicit dates: `--from 2026-09-01 --till 2026-09-30`.
 
 ## Pagination
 
-Paginated: `product list`, `client list`, `client history` (and `hw api --all`). Everything else
-returns the whole list in one response.
+Paginated: `product list`, `storage stock`, `client list`, `client history`, `shift list` (and
+`hw api --all`). Everything else returns the whole list in one response.
 
 | Flag | Effect |
 |---|---|
@@ -178,7 +179,7 @@ bonus-operations` adds `.bonusOperations`, `--expand payment-method` adds `.paym
 | `sale list` | `product`, `booking`, `seller` |
 | `hookah list` | `service`, `booking` |
 | `client find` | `bonus-level`, `new-bookings` |
-| `product list` | `components` |
+| `product list` | `components`, `storages` (needs «Склад») |
 | `storage purchases` | `product`, `storage` |
 | `report expenses` | `category`, `payment-method` |
 | `report credits` | `client`, `payment-method` |
@@ -205,13 +206,30 @@ Use them to turn ids (`table_id`, `service_id`, `payment_method_id`, …) into n
 ### Products and storage
 
 ```bash
-hw product list [--category ID] [--type product|dish|ingredient|semi] [--search TEXT] [--expand components] [--all]
+hw product list [--category ID] [--type product|dish|ingredient|semi] [--search TEXT] [--expand components,storages] [--all]
 hw product categories
 hw storage list
+hw storage stock ID [--search TEXT] [--category ID] [--type product|ingredient] [--with-zero] [--all]
 hw storage purchases --date DATE [--storage ID] [--expand product,storage]
 ```
 
 `--search` matches part of the name. `components` lists what a dish or semi-finished product is made of.
+`storages` splits each product's `stock` by storage; it needs the «Склад» right, and without it the
+**whole** `product list` request fails with 403 (exit 4), not just the breakdown — drop the expand
+if you only need names and prices.
+
+`storage stock` lists balances on one storage: only non-zero rows unless `--with-zero`; counts can be
+negative; dishes and semi-finished products never appear (they have no stock of their own).
+
+### Shifts — `hw shift list`
+
+```bash
+hw shift list [--date DATE | --from DATE --till DATE] [--employee ID] [--all]
+```
+
+Scheduled shifts with check-in/out times (needs «Смены»). Without a date — today's business day.
+`--date` can't be combined with a period; `--from` and `--till` go together (both inclusive). Employee
+ids come from `hw ref employees`. Rates and salaries are not exposed.
 
 ### Clients
 
